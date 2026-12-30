@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { POST } from "../api/relay.js";
 
 const TYPE = "application/oblivious-dns-message";
-process.env.TARGETS = "Target.example";
 
 const call = ({ host = "target.example", path = "/dns-query", type = TYPE, body = "q" } = {}) =>
   POST(new Request(`https://relay.example/api/relay?targethost=${host}&targetpath=${encodeURIComponent(path)}`,
@@ -22,7 +21,9 @@ test("relays an answer", async () => {
 
 test("rejects bad requests", async () => {
   target(200);
-  assert.equal((await call({ host: "evil.example" })).status, 403);
+  for (const host of ["127.0.0.1", "localhost", "router.lan", "a.example:8443", "relay.example"])
+    assert.equal((await call({ host })).status, 403, host);
+  assert.equal((await call({ host: "Any.Other.Example" })).status, 200);
   assert.equal((await call({ path: "/admin" })).status, 403);
   assert.equal((await call({ type: "text/plain" })).status, 415);
   assert.equal((await call({ body: "" })).status, 400);
