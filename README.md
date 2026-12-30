@@ -1,6 +1,6 @@
 # odoh-relay-vercel
 
-A small ODoH (RFC 9230) relay for Vercel.
+A small universal ODoH (RFC 9230) relay for Vercel.
 
 ## Deploy
 1. Import this repository at vercel.com (Add New > Project).
