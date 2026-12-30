@@ -8,6 +8,6 @@ A small ODoH (RFC 9230) relay for Vercel.
 3. Add a rate limit for `/api/relay` in the Vercel Firewall.
 
 ## Use
-    https://YOUR-PROJECT.vercel.app/api/relay,YOUR-TARGET/dns-query
+    https://odoh-relay.vercel.app/api/relay,YOUR-TARGET/dns-query
 
 The function writes no logs of its own. Vercel may still record requests.
