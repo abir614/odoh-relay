@@ -4,8 +4,8 @@ A small ODoH (RFC 9230) relay for Vercel.
 
 ## Deploy
 1. Import this repository at vercel.com (Add New > Project).
-2. Add the environment variable `TARGETS`: comma-separated target hostnames.
-3. Deploy.
+2. Deploy. No settings are needed: any public ODoH target works.
+3. Add a rate limit for `/api/relay` in the Vercel Firewall.
 
 ## Use
     https://YOUR-PROJECT.vercel.app/api/relay,YOUR-TARGET/dns-query
