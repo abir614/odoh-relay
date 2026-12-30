@@ -1,9 +1,10 @@
-// ODoH relay by Abir
-// Hosted on vercel
 const TYPE = "application/oblivious-dns-message";
 const MAX_QUERY = 8192;
 const MAX_ANSWER = 70000;
 const TIMEOUT_MS = 4000;
+// Any public hostname. No IP addresses, ports or local names.
+const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{2,59})$/;
+const LOCAL = /\.(local|localhost|internal|lan|home|arpa)$/;
 
 const reply = (status, body = null) =>
   new Response(body, {
@@ -29,16 +30,12 @@ async function readLimited(message, limit) {
 }
 
 export async function POST(request) {
-  const targets = (process.env.TARGETS || "")
-    .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
-  if (targets.length === 0) return reply(503);
-
   const url = new URL(request.url);
   const host = (url.searchParams.get("targethost") || "").toLowerCase();
   const path = url.searchParams.get("targetpath") || "";
 
   if (request.headers.get("content-type") !== TYPE) return reply(415);
-  if (!targets.includes(host) || !/^\/dns-query(\/[A-Za-z0-9._~-]+)?$/.test(path)) return reply(403);
+  if (!HOST.test(host) || LOCAL.test(host) || host === url.hostname || !/^\/dns-query(\/[A-Za-z0-9._~-]+)?$/.test(path)) return reply(403);
 
   let query;
   try {
