@@ -1,4 +1,10 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["sin1"],
-  "functions": { "api/relay.js": { "maxDuration": 10 } }
+  "functions": {
+    "api/relay.js": {
+      "supportsCancellation": true,
+      "maxDuration": 10
+    }
+  }
 }
