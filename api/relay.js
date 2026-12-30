@@ -1,31 +1,68 @@
 const TYPE = "application/oblivious-dns-message";
+const MAX_QUERY = 8192;
+const MAX_ANSWER = 70000;
+const TIMEOUT_MS = 4000;
 
 const reply = (status, body = null) =>
-  new Response(body, { status, headers: { "content-type": TYPE, "cache-control": "no-store" } });
+  new Response(body, {
+    status,
+    headers: {
+      "content-type": TYPE,
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+
+// Read a body, stopping as soon as it exceeds the limit. Returns null if too large.
+async function readLimited(message, limit) {
+  if (Number(message.headers.get("content-length") || 0) > limit) return null;
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of message.body ?? []) {
+    size += chunk.byteLength;
+    if (size > limit) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
 
 export async function POST(request) {
-  const targets = (process.env.TARGETS || "").split(",").map(s => s.trim()).filter(Boolean);
-  const url = new URL(request.url);
-  const host = url.searchParams.get("targethost");
-  const path = url.searchParams.get("targetpath");
+  const targets = (process.env.TARGETS || "")
+    .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  if (targets.length === 0) return reply(503);
 
-  if (request.headers.get("content-type") !== TYPE) return reply(400);
-  if (!targets.includes(host) || !path?.startsWith("/")) return reply(403);
+  const url = new URL(request.url);
+  const host = (url.searchParams.get("targethost") || "").toLowerCase();
+  const path = url.searchParams.get("targetpath") || "";
+
+  if (request.headers.get("content-type") !== TYPE) return reply(415);
+  if (!targets.includes(host) || !/^\/dns-query(\/[A-Za-z0-9._~-]+)?$/.test(path)) return reply(403);
+
+  let query;
+  try {
+    query = await readLimited(request, MAX_QUERY);
+  } catch {
+    return reply(400);
+  }
+  if (query === null) return reply(413);
+  if (query.length === 0) return reply(400);
 
   try {
-    const body = await request.arrayBuffer();
-    if (body.byteLength > 8192) return reply(413);
     const r = await fetch(`https://${host}${path}`, {
       method: "POST",
       headers: { "content-type": TYPE, accept: TYPE },
-      body,
+      body: query,
       redirect: "manual",
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (r.status === 401) return reply(401);
-    if (r.status !== 200) return reply(502);
-    return reply(200, r.body);
-  } catch {
-    return reply(502);
+    // 401 tells the client to fetch the target's new key.
+    if (r.status === 200 && r.headers.get("content-type") === TYPE) {
+      const answer = await readLimited(r, MAX_ANSWER);
+      return answer?.length ? reply(200, answer) : reply(502);
+    }
+    await r.body?.cancel();
+    return reply(r.status === 401 ? 401 : 502);
+  } catch (error) {
+    return reply(error?.name === "TimeoutError" ? 504 : 502);
   }
 }
