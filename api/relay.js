@@ -1,3 +1,5 @@
+// ODoH relay by Abir
+// Hosted on vercel
 const TYPE = "application/oblivious-dns-message";
 const MAX_QUERY = 8192;
 const MAX_ANSWER = 70000;
